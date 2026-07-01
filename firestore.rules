@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      // هر کاربر فقط داکیومنت خودش رو می‌بینه (بر اساس uid احراز هویت)
+      allow read: if request.auth != null && request.auth.uid == userId;
+
+      // نوشتن مستقیم از کلاینت مجازه، ولی نمی‌تونه plan یا plan_expires_at رو تغییر بده.
+      // این دوتا فیلد فقط از طریق Cloud Function (با Admin SDK) قابل نوشتنن.
+      allow create: if request.auth != null && request.auth.uid == userId
+                    && request.resource.data.plan == 'free';
+
+      allow update: if request.auth != null && request.auth.uid == userId
+                    && request.resource.data.plan == resource.data.plan
+                    && request.resource.data.plan_expires_at == resource.data.plan_expires_at;
+
+      allow delete: if false;
+
+      // سابقه‌ی خرید: فقط خواندنی برای خود کاربر، نوشتنش فقط با Cloud Function
+      match /purchases/{purchaseId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+  }
+}
